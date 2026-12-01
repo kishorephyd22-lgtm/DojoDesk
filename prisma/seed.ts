@@ -1,6 +1,28 @@
+import { existsSync, readFileSync } from "fs";
 import { PrismaClient, type StudentStatus } from "@prisma/client";
 import bcrypt from "bcryptjs";
 import { addDays, todayIn, weekdayOf } from "../src/lib/dates";
+
+// Load .env ourselves so the seed works the same on every OS and shell. Tolerates files saved
+// by Windows editors as UTF-16 or with a byte-order mark, which other .env loaders can't read.
+function loadEnv() {
+  if (process.env.DATABASE_URL || !existsSync(".env")) return;
+  const raw = readFileSync(".env");
+  const text = raw[0] === 0xff && raw[1] === 0xfe ? raw.toString("utf16le") : raw.toString("utf8");
+  for (const line of text.replace(/^\uFEFF/, "").split(/\r?\n/)) {
+    const m = /^\s*([A-Z_][A-Z0-9_]*)\s*=\s*(.*?)\s*$/i.exec(line);
+    if (m && !process.env[m[1]]) process.env[m[1]] = m[2].replace(/^(["'])(.*)\1$/, "$2");
+  }
+}
+loadEnv();
+if (!process.env.DATABASE_URL) {
+  console.error(
+    existsSync(".env")
+      ? "Found .env but it has no DATABASE_URL line. Open it (notepad .env) and add DATABASE_URL=\"postgresql://...\"."
+      : `No .env file in ${process.cwd()}. Run this from the project folder and create one: copy .env.example to .env.`,
+  );
+  process.exit(1);
+}
 
 const db = new PrismaClient();
 const TZ = "America/Detroit";
