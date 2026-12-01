@@ -1,0 +1,196 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  OWNER
+  ADMIN
+  INSTRUCTOR
+  FRONT_DESK
+}
+
+enum StudentStatus {
+  ACTIVE
+  TRIAL
+  ON_HOLD
+  INACTIVE
+}
+
+model Studio {
+  id         String   @id @default(cuid())
+  name       String
+  slug       String   @unique
+  timezone   String   @default("America/New_York")
+  phone      String?
+  address    String?
+  classHours String?
+  createdAt  DateTime @default(now())
+
+  users      User[]
+  locations  Location[]
+  programs   Program[]
+  families   Family[]
+  students   Student[]
+  classes    ClassSlot[]
+  attendance Attendance[]
+  activity   Activity[]
+}
+
+model User {
+  id           String    @id @default(cuid())
+  studioId     String
+  studio       Studio    @relation(fields: [studioId], references: [id], onDelete: Cascade)
+  name         String
+  email        String    @unique
+  title        String?
+  passwordHash String
+  role         Role      @default(INSTRUCTOR)
+  lastSignInAt DateTime?
+  createdAt    DateTime  @default(now())
+
+  classes  ClassSlot[]
+  signoffs Student[]   @relation("ReadySignoff")
+}
+
+model Location {
+  id       String      @id @default(cuid())
+  studioId String
+  studio   Studio      @relation(fields: [studioId], references: [id], onDelete: Cascade)
+  name     String
+  classes  ClassSlot[]
+}
+
+model Program {
+  id          String      @id @default(cuid())
+  studioId    String
+  studio      Studio      @relation(fields: [studioId], references: [id], onDelete: Cascade)
+  name        String
+  description String?
+  minAge      Int?
+  maxAge      Int?
+  color       String      @default("#2563eb")
+  createdAt   DateTime    @default(now())
+
+  ranks       Rank[]
+  classes     ClassSlot[]
+  enrollments Enrollment[]
+}
+
+model Rank {
+  id               String    @id @default(cuid())
+  programId        String
+  program          Program   @relation(fields: [programId], references: [id], onDelete: Cascade)
+  name             String
+  color            String
+  order            Int
+  classesRequired  Int       @default(0)
+  students         Student[]
+}
+
+model ClassSlot {
+  id           String    @id @default(cuid())
+  studioId     String
+  studio       Studio    @relation(fields: [studioId], references: [id], onDelete: Cascade)
+  programId    String
+  program      Program   @relation(fields: [programId], references: [id], onDelete: Cascade)
+  name         String
+  weekdays     Int[] // 0 = Sunday … 6 = Saturday
+  startMinutes Int // minutes after midnight
+  durationMin  Int       @default(50)
+  capacity     Int       @default(20)
+  instructorId String?
+  instructor   User?     @relation(fields: [instructorId], references: [id], onDelete: SetNull)
+  locationId   String?
+  location     Location? @relation(fields: [locationId], references: [id], onDelete: SetNull)
+  attendance   Attendance[]
+}
+
+model Family {
+  id        String     @id @default(cuid())
+  studioId  String
+  studio    Studio     @relation(fields: [studioId], references: [id], onDelete: Cascade)
+  name      String
+  createdAt DateTime   @default(now())
+  guardians Guardian[]
+  students  Student[]
+}
+
+model Guardian {
+  id       String  @id @default(cuid())
+  familyId String
+  family   Family  @relation(fields: [familyId], references: [id], onDelete: Cascade)
+  name     String
+  email    String?
+  phone    String?
+  primary  Boolean @default(false)
+}
+
+model Student {
+  id           String        @id @default(cuid())
+  studioId     String
+  studio       Studio        @relation(fields: [studioId], references: [id], onDelete: Cascade)
+  familyId     String?
+  family       Family?       @relation(fields: [familyId], references: [id], onDelete: SetNull)
+  firstName    String
+  lastName     String
+  birthDate    DateTime?
+  email        String?
+  phone        String?
+  notes        String?
+  status       StudentStatus @default(ACTIVE)
+  checkinCode  String
+  rankId       String?
+  rank         Rank?         @relation(fields: [rankId], references: [id], onDelete: SetNull)
+  rankSince    DateTime?
+  readyAt      DateTime?
+  readyById    String?
+  readyBy      User?         @relation("ReadySignoff", fields: [readyById], references: [id], onDelete: SetNull)
+  readyNote    String?
+  joinedAt     DateTime      @default(now())
+
+  enrollments Enrollment[]
+  attendance  Attendance[]
+
+  @@unique([studioId, checkinCode])
+}
+
+model Enrollment {
+  studentId String
+  student   Student @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  programId String
+  program   Program @relation(fields: [programId], references: [id], onDelete: Cascade)
+
+  @@id([studentId, programId])
+}
+
+model Attendance {
+  id        String    @id @default(cuid())
+  studioId  String
+  studio    Studio    @relation(fields: [studioId], references: [id], onDelete: Cascade)
+  studentId String
+  student   Student   @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  classId   String
+  class     ClassSlot @relation(fields: [classId], references: [id], onDelete: Cascade)
+  date      String // YYYY-MM-DD in the studio's timezone
+  source    String    @default("staff") // staff | kiosk
+  createdAt DateTime  @default(now())
+
+  @@unique([studentId, classId, date])
+  @@index([studioId, date])
+}
+
+model Activity {
+  id        String   @id @default(cuid())
+  studioId  String
+  studio    Studio   @relation(fields: [studioId], references: [id], onDelete: Cascade)
+  actor     String
+  message   String
+  createdAt DateTime @default(now())
+
+  @@index([studioId, createdAt])
+}
