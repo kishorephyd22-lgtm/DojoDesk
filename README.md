@@ -5,6 +5,8 @@ students and families, and belt/rank progress.
 
 Built with Next.js 15 (App Router, server actions), TypeScript, Prisma, PostgreSQL and Tailwind CSS 4.
 
+![Dashboard](docs/dashboard.png)
+
 ## What's in phase 1
 
 | Area | What it does |
